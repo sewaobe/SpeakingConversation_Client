@@ -1,0 +1,117 @@
+import React, { useState } from 'react';
+
+import { Fab, Zoom, Tooltip, Stack } from '@mui/material';
+import { History as HistoryIcon } from '@mui/icons-material';
+import { SessionResult, SessionWithDetail, UserConfig } from '../types/PracticeSpeaking';
+import SetupPracticeSpeakingPage from './SetupPracticeSpeakingPage';
+import ConversationPracticeSpeakingPage from './ConversationPracticeSpeakingPage';
+import HistoryPracticeSpeakingPage from './HistoryPracticeSpeakingPage';
+import PracticeLayout from '../layouts/PracticeLayout';
+import SessionDetailModal from '../components/SessionDetailModal';
+import TimelineIcon from '@mui/icons-material/Timeline';
+import AnalyticsTimeLine from '../components/AnalyticsTimeLine';
+
+enum PracticeSpeakingState {
+    SETUP,
+    CONVERSATION,
+    HISTORY,
+    ANALYTICS
+}
+
+const PracticeSpeakingPage: React.FC = () => {
+    const [appState, setAppState] = useState<PracticeSpeakingState>(PracticeSpeakingState.SETUP);
+    const [currentConfig, setCurrentConfig] = useState<UserConfig | null>(null);
+    const [history, setHistory] = useState<SessionResult[]>([]);
+    const [selectedSession, setSelectedSession] = useState<SessionWithDetail | null>(null);
+
+    const handleStart = (config: UserConfig) => {
+        setCurrentConfig(config);
+        setAppState(PracticeSpeakingState.CONVERSATION);
+    };
+
+    const handleFinish = (result: SessionResult & { _id?: string }, detail?: SessionWithDetail | null) => {
+        setHistory(prev => [...prev, result]);
+
+        if (detail) {
+            setSelectedSession(detail);
+        }
+
+        setAppState(PracticeSpeakingState.HISTORY);
+    };
+
+    const renderScreen = () => {
+        switch (appState) {
+            case PracticeSpeakingState.SETUP:
+                return (
+                    <PracticeLayout>
+                        <SetupPracticeSpeakingPage onStart={handleStart} />
+
+                        <Stack direction="column" spacing={2} sx={{ position: 'fixed', bottom: 24, right: 24 }}>
+                            <Zoom in={true}>
+                                <Tooltip title="Learning Analytics" placement="left">
+                                    <Fab
+                                        color="primary"
+                                        aria-label="analytics"
+                                        onClick={() => setAppState(PracticeSpeakingState.ANALYTICS)}
+                                    >
+                                        <TimelineIcon />
+                                    </Fab>
+                                </Tooltip>
+                            </Zoom>
+
+                            <Zoom in={true}>
+                                <Tooltip title="View History" placement="left">
+                                    <Fab
+                                        color="secondary"
+                                        aria-label="history"
+                                        onClick={() => setAppState(PracticeSpeakingState.HISTORY)}
+                                    >
+                                        <HistoryIcon />
+                                    </Fab>
+                                </Tooltip>
+                            </Zoom>
+                        </Stack>
+                    </PracticeLayout>
+                );
+            case PracticeSpeakingState.CONVERSATION:
+                return currentConfig ? (
+                    <ConversationPracticeSpeakingPage
+                        config={currentConfig}
+                        onFinish={handleFinish}
+                        onBack={() => setAppState(PracticeSpeakingState.SETUP)}
+                    />
+                ) : null;
+            case PracticeSpeakingState.HISTORY:
+                return (
+                    <PracticeLayout>
+                        <HistoryPracticeSpeakingPage
+                            onBack={() => setAppState(PracticeSpeakingState.SETUP)}
+                            onOpenDetail={setSelectedSession}
+                        />
+                    </PracticeLayout>
+                );
+            case PracticeSpeakingState.ANALYTICS:
+                return (
+                    <PracticeLayout>
+                        <AnalyticsTimeLine
+                            onBack={() => setAppState(PracticeSpeakingState.SETUP)}
+                        />
+                    </PracticeLayout>
+                )
+            default:
+                return null;
+        }
+    };
+
+    return (
+        <>
+            {renderScreen()}
+            <SessionDetailModal
+                session={selectedSession}
+                onClose={() => setSelectedSession(null)}
+            />
+        </>
+    );
+};
+
+export default PracticeSpeakingPage;
